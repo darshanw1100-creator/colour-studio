@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Salon colour studio</title>
+<meta name="claude:search" content="A hair colour try-on studio for a salon. Add a photo, see it recoloured with over 100 shades, balayage, highlights or ombre, mix shades in a bowl with gram weights, and get hair and skin treatment suggestions. Looks like a shade chart in white and deep plum with a before and after slider. Also called a virtual hair colour try-on or salon consultation tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#2a0f24;--soft:#745a6d;--line:#e6d8e1;--tint:#f9e6ec;--plum:#4a1539;--hot:#c2185b;--onhot:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1c0a18;--ink:#fbeef4;--soft:#c9a9bf;--line:#4a2a42;--tint:#34162d;--hot:#ff7fae;--onhot:#2a0f24}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1c0a18;--ink:#fbeef4;--soft:#c9a9bf;--line:#4a2a42;--tint:#34162d;--hot:#ff7fae;--onhot:#2a0f24}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Urbanist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:22px;line-height:1.15;font-weight:800}h3{font-size:17px;font-weight:700}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 14px;font-weight:600}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.main{background:var(--hot);color:var(--onhot);border-color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+small,.s{font-size:14px;color:var(--soft)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{justify-content:space-between}
+input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--plum);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:21px;font-weight:800;line-height:1.1}header p{font-size:14px;color:#efc9dc}
+header label{background:#fff;color:#4a1539;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;flex:none}header label:focus-within{outline:3px solid #ff9dc0}
+.app{display:grid;max-width:1240px;margin:auto}
+.stage{position:sticky;top:0;z-index:3;background:var(--plum);color:#fff;align-self:start}
+.pic{position:relative;display:grid;place-items:center;height:min(46vh,460px);touch-action:none;overflow:hidden}
+canvas{display:block;max-width:100%;max-height:100%}#cv{height:100%;width:auto;object-fit:contain;cursor:ew-resize}
+.tag{position:absolute;bottom:8px;font-size:13px;font-weight:700;background:#2a0f24cc;padding:2px 9px;border-radius:6px;pointer-events:none}
+#msg{position:absolute;inset:auto 12px 40px;text-align:center;background:#2a0f24ee;border-radius:10px;padding:10px 14px;font-size:15px}
+.bar{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;scrollbar-width:none}.bar button{border-color:#ffffff55;flex:none;font-size:14px;padding:6px 12px}.bar button[aria-pressed=true]{background:#fff;color:#4a1539}
+@media(min-width:860px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stage{height:100vh;display:flex;flex-direction:column}.pic{flex:1;height:auto}#cv{height:auto;max-height:calc(100vh - 80px)}}
+</style>
+<header><div><h1>Colour studio</h1><p>Demo for Deepak’s Salon</p></div><label for="file">Add photo<input id="file" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label></header>
+<div class="app"><section class="stage" aria-label="Preview">
+<div class="pic" id="pic"><canvas id="cv" width="720" height="860" role="img" aria-label="Hair colour preview, before on the left and after on the right"></canvas><span class="tag" style="left:10px">Before</span><span class="tag" style="right:10px">After</span><p id="msg" role="status" hidden></p></div>
+<div class="bar"><button id="full" aria-pressed="false">Full after</button><button id="add" aria-pressed="false">Add hair</button><button id="erase" aria-pressed="false">Erase</button><button id="undo" disabled>Undo</button><button id="cheek" aria-pressed="false">Tap cheek</button><button id="save" hidden>Save picture</button></div>
+</section>
+
+<style>
+.panel{padding-bottom:48px}nav{display:flex;overflow-x:auto;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}nav button{border:0;flex:1 0 auto;padding:8px 12px}
+.tab{padding:18px 16px;display:grid;gap:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{display:flex;gap:10px;align-items:center;text-align:left;padding:8px}.slot i{width:38px;height:44px;border-radius:7px;flex:none}.slot span{line-height:1.2;font-size:15px;overflow-wrap:anywhere}.slot b{display:block;font-size:13px;font-weight:600;opacity:.75}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.scroll button{flex:none}
+.sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.sw button{padding:0;border:0;background:none;text-align:left;font-size:13px;line-height:1.2;border-radius:8px;display:block;color:inherit}
+i.h{display:block;border-radius:8px;background-image:repeating-linear-gradient(97deg,#0002 0 2px,#fff0 3px 6px,#ffffff1f 7px 8px,#fff0 9px 12px),linear-gradient(#fff0 12%,#ffffff40 32%,#fff0 52%,#0003)}
+.sw i{height:64px;margin-bottom:4px}.sw button[aria-pressed=true] i{outline:3px solid var(--hot);outline-offset:2px}
+.skin{background:var(--tint);padding:14px;border-radius:12px;display:grid;gap:12px}.dot{width:40px;height:40px;border-radius:50%;flex:none;border:2px solid var(--bg)}
+label.r{display:grid;gap:0;font-weight:600}.note{border-top:2px solid var(--hot);padding-top:10px;font-size:15px}
+</style>
+<main class="panel"><nav role="tablist" id="nav"></nav>
+<section class="tab" id="t-shades"><div class="two" id="slots"></div>
+<div class="skin"><div class="row"><span class="dot" id="dot"></span><div style="flex:1"><h3 id="skinT"></h3><p class="s" id="skinS"></p></div></div><div class="row" id="under"></div><h3>Suggested for this client</h3><div class="sw" id="sug"></div><p class="s" id="why"></p></div>
+<h2 id="count"></h2><div class="scroll" id="fams"></div><div class="sw" id="grid"></div>
+<label class="r" for="custom">Any other colour<input id="custom" type="color" value="#8a4b2a" style="width:100%;height:48px;border:1px solid var(--line);border-radius:10px;padding:4px;background:none"></label>
+<p class="note" id="lift"></p></section>
+
+<style>
+.bowl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:center}.bowl svg{width:100%}
+.mix{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.mix i{height:42px}.step{display:flex;align-items:center;gap:6px}.step button{width:44px;padding:0}.step b{width:24px;text-align:center}
+input[type=text],input[type=number],select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
+</style>
+<section class="tab" id="t-mix" hidden><div class="bowl"><svg viewBox="0 0 130 104" aria-hidden="true"><ellipse cx="65" cy="96" rx="44" ry="6" fill="#0002"/><path d="M8 34C8 74 34 95 65 95s57-21 57-61z" fill="var(--plum)"/><path d="M8 34C8 74 34 95 65 95c-26-6-40-30-41-61z" fill="#ffffff26"/><ellipse cx="65" cy="34" rx="57" ry="19" fill="#6d2a57"/><ellipse id="paint" cx="65" cy="36" rx="50" ry="14"/><path d="M28 36c14-9 30-10 46-4s22 6 34 1" fill="none" stroke="#fff5" stroke-width="3" stroke-linecap="round"/></svg><div><h2 id="mixN"></h2><p class="s" id="mixS"></p></div></div>
+<div id="mixL"></div><div class="row"><button id="mixAdd">Add current shade</button><button id="mixClr">Empty bowl</button></div><p class="s">Pick a shade in the Shades tab, then add it here. Up to 5 shades.</p>
+<div class="two"><label class="r" for="grams">Colour needed (g)<input id="grams" type="number" min="5" max="500" value="60" inputmode="numeric"></label><label class="r" for="ratio">Colour to developer<select id="ratio"><option value="1">1 : 1</option><option value="1.5" selected>1 : 1.5</option><option value="2">1 : 2</option></select></label></div>
+<div class="row"><button class="main" id="mixUse">Show on hair</button><button id="mixSave">Save to My mixes</button></div>
+<p class="note">The screen shows an estimate. Mix only shades from the same brand and range, use the ratio printed on the tube, and do a strand test first.</p></section>
+
+<section class="tab" id="t-style" hidden><h2>Where the colour goes</h2><div class="two" id="styles"></div>
+<label class="r" for="amount">How much highlight<input id="amount" type="range" min="10" max="90" value="55"></label><label class="r" for="strength">Colour strength<input id="strength" type="range" min="30" max="100" value="95"></label></section>
+
+<style>.card{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:6px}.card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:15px}.card dt{color:var(--soft)}.card dd{margin:0}.warn{background:var(--tint);border-radius:10px;padding:12px;font-weight:600}</style>
+<section class="tab" id="t-care" hidden><div class="two"><button id="kh">Hair</button><button id="ks">Skin</button></div><h2 id="askT"></h2><div class="row" id="ask"></div><h3>Check first</h3><div class="row" id="safe"></div><p class="warn" id="stop" hidden></p><div id="care" style="display:grid;gap:16px"></div></section>
+
+<section class="tab" id="t-plan" hidden><h2>Client plan</h2><label class="r" for="who">Client name<input id="who" type="text" autocomplete="off"></label><div class="two"><label class="r" for="price">Quote (₹)<input id="price" type="number" min="0" inputmode="numeric"></label><label class="r" for="time">Time (hours)<input id="time" type="number" min="0" step=".5" inputmode="decimal"></label></div><div id="plan" style="white-space:pre-line;background:var(--tint);border-radius:12px;padding:16px"></div><button class="main" id="copy">Copy for WhatsApp</button><p class="note">Photos stay on this device and are not uploaded. Ask the client before taking or saving a photo. Do a patch test 48 hours before colour, as the product label says.</p></section>
+</main></div>
+<script src="engine.js"></script><script src="data.js"></script><script src="sample.js"></script><script src="app.js"></script>
+</body></html>
