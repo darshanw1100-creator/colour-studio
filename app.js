@@ -1,9 +1,9 @@
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
-let mine = store.get('salon-mixes', []), S = { tab: 'shades', slot: 'high', base: null, high: SHADES.find(s => s.id === '7.4'), style: 'balayage', amount: 55, strength: 95, fam: 'copper', under: '', bowl: [{ ...SHADES.find(s => s.id === '7.4'), parts: 2 }, { ...SHADES.find(s => s.id === '7.3'), parts: 1 }], kind: 'hair', tags: [], safe: [], care: [], look: null, split: .5, f: {} };
+let mine = store.get('salon-mixes', []), S = { tab: 'shades', slot: 'high', base: null, high: SHADES.find(s => s.id === '7.4'), style: 'balayage', amount: 65, strength: 95, fam: 'copper', under: '', bowl: [{ ...SHADES.find(s => s.id === '7.4'), parts: 2 }, { ...SHADES.find(s => s.id === '7.3'), parts: 1 }], kind: 'hair', tags: [], safe: [], care: [], look: null, split: .5, f: {} };
 const cv = $('cv'), cx = cv.getContext('2d'), after = document.createElement('canvas'), before = document.createElement('canvas');
-let photo, mode = '', undo = [], queued = false, full = false, own = false;
+let touched = false, photo, mode = '', undo = [], queued = false, full = false, own = false;
 const say = t => { $('msg').hidden = !t; $('msg').textContent = t || ''; };
 
 // ---- drawing
@@ -25,6 +25,7 @@ const openFile = async (file, crop) => { if (!file) return; say('Opening photo')
     for (let y = 0; y < photo.h; y++) for (let x = 0; x < photo.w; x++) { const X = Math.min(W - 1.01, x * W / photo.w), Y = Math.min(H - 1.01, y * H / photo.h), a = X | 0, b = Y | 0, u = X - a, v = Y - b, i = b * W + a; m[y * photo.w + x] = W === photo.w && H === photo.h ? f[y * W + x] : (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + W] * (1 - u) + f[i + W + 1] * u) * v; }
     res.close(); photo.setMask(m, true);
     if (!crop && photo.ready) { const b = photo.box, bw = b.x1 - b.x0, bh = b.y1 - b.y0, big = Math.max(bw, bh); if (big < Math.min(photo.w, photo.h) * .6) { const x0 = Math.max(0, b.x0 - big * .45), x1 = Math.min(photo.w, b.x1 + big * .45), y0 = Math.max(0, b.y0 - big * .3), y1 = Math.min(photo.h, b.y1 + big * .75); return openFile(file, [x0 / photo.w, y0 / photo.h, (x1 - x0) / photo.w, (y1 - y0) / photo.h]); } }
+    if (photo.ready) { full = true; $('full').setAttribute('aria-pressed', true); if (!touched) { S.style = 'all'; S.slot = 'base'; S.base = suggest()[0]; S.high = SHADES.find(s => s.id === '8.3'); } }
     say(photo.ready ? '' : 'No hair found. Use a clear front photo in white light, or paint it with Add hair.'); }
   catch (e) { console.error(e); say('Automatic detection did not load here. Paint over the hair with Add hair.'); setMode('add'); }
   draw(); render(); };
@@ -46,7 +47,7 @@ cv.onpointerup = cv.onpointercancel = () => { if (down && mode) { photo.setMask(
 const hairLevel = () => { if (!photo?.ready) return 3; let b = 0; LV.forEach((l, i) => { if (Math.abs(l - photo.mean) < Math.abs(LV[b] - photo.mean)) b = i; }); return b + 1; };
 const nearLevel = hex => { const l = hexOk(hex)[0]; let b = 0; LV.forEach((v, i) => { if (Math.abs(v - l) < Math.abs(LV[b] - l)) b = i; }); return b + 1; };
 const tone = () => S.under || photo?.skin?.tone || 'Neutral';
-const suggest = () => { const t = tone(), d = photo?.skin?.depth || 'Medium', now = hairLevel(), [lo, hi] = { Light: [5, 9], Medium: [5, 8], Tan: [4, 7], Deep: [3, 6] }[d], fam = { Warm: ['copper', 'gold', 'mocha', 'red', 'natural'], Cool: ['ash', 'mahogany', 'pearl', 'mocha', 'natural'], Neutral: ['mocha', 'natural', 'copper', 'ash', 'mahogany'] }[t];
+const suggest = () => { const t = tone(), d = photo?.skin?.depth || 'Medium', now = hairLevel(), [lo, hi] = { Light: [5, 9], Medium: [5, 8], Tan: [4, 7], Deep: [3, 6] }[d], fam = { Warm: ['copper', 'gold', 'mocha', 'red', 'natural'], Cool: ['mahogany', 'ash', 'pearl', 'mocha', 'natural'], Neutral: ['mocha', 'natural', 'copper', 'ash', 'mahogany'] }[t];
   return fam.map((f, i) => { const want = clamp(Math.round((lo + hi) / 2) + [0, 1, 0, -1, 1][i], lo, hi); return SHADES.find(s => s.fam === f && s.level === Math.max(want, Math.min(now + 1, hi))); }); };
 const liftText = s => { if (!s) return ''; const now = hairLevel(), up = s.level - now, nm = s.name; return up <= 0 ? `${nm}: hair looks about level ${now}, so no lightening should be needed.` : up <= 2 ? `${nm}: about ${up} level${up > 1 ? 's' : ''} lighter than the hair now (level ${now}). Permanent colour may reach it on uncoloured hair.` : `${nm}: needs pre-lightening. Hair looks about level ${now} and this shade needs about level ${s.level}${up > 4 ? ', which may take more than one visit' : ''}.`; };
 
@@ -84,8 +85,8 @@ const custom = hex => { const s = { id: 'c' + hex, code: '', name: 'Custom ' + h
 const pick = s => { S[S.slot] = S[S.slot]?.id === s.id && S.slot === 'base' ? null : s; if (S.style === 'all' && S.slot === 'high') S.base = null; };
 const tog = (a, x) => a.includes(x) ? a.filter(y => y !== x) : [...a, x];
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset, key = Object.keys(d)[0]; if (!key) return; const sx = { fams: $('fams').scrollLeft, nav: $('nav').scrollLeft };
-  if (d.tab) { S.tab = d.tab; } else if (d.slot) S.slot = d.slot; else if (d.under) S.under = d.under; else if (d.shade) pick(byId(d.shade)); else if (d.fam) S.fam = d.fam;
-  else if (d.step) { const p = S.bowl[+d.i]; p.parts += +d.step; if (p.parts < 1) S.bowl.splice(+d.i, 1); } else if (d.style) { S.style = d.style; S.slot = d.style === 'all' ? 'base' : 'high'; if (d.style === 'all' && !S.base) S.base = S.high; else if (d.style !== 'all' && S.base?.id === S.high?.id) S.base = null; }
+  if (d.tab) { S.tab = d.tab; } else if (d.slot) S.slot = d.slot; else if (d.under) S.under = d.under; else if (d.shade) { touched = true; pick(byId(d.shade)); } else if (d.fam) S.fam = d.fam;
+  else if (d.step) { const p = S.bowl[+d.i]; p.parts += +d.step; if (p.parts < 1) S.bowl.splice(+d.i, 1); } else if (d.style) { touched = true; S.style = d.style; S.slot = d.style === 'all' ? 'base' : 'high'; if (d.style === 'all' && !S.base) S.base = S.high; else if (d.style !== 'all' && S.base?.id === S.high?.id) S.base = null; }
   else if (d.tag) S.tags = tog(S.tags, d.tag); else if (d.safe) S.safe = tog(S.safe, d.safe); else if (d.look) { const on = S.lookN === d.look; S.lookN = on ? '' : d.look; S.look = on ? null : HAIR.find(h => h.n === d.look).look; } else if (d.care) S.care = tog(S.care, d.care); else return;
   const sel = `button[data-${key}="${CSS.escape(d[key])}"]` + (d.i ? `[data-i="${d.i}"]` : ''); draw(); render(); $('fams').scrollLeft = sx.fams; $('nav').scrollLeft = sx.nav; document.querySelector(sel)?.focus({ preventScroll: true }); if (d.tab) { const y = $('nav').getBoundingClientRect().top - document.querySelector('.stage').offsetHeight * (innerWidth < 860); if (y < 0) scrollBy(0, y); } });
 $('kh').onclick = () => { S.kind = 'hair'; draw(); }; $('ks').onclick = () => { S.kind = 'skin'; draw(); };

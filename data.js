@@ -2,11 +2,11 @@
 const LEVELS = ['Black', 'Darkest brown', 'Dark brown', 'Brown', 'Light brown', 'Dark blonde', 'Blonde', 'Light blonde', 'Very light blonde', 'Lightest blonde'];
 const LV = [.175, .225, .275, .33, .395, .465, .545, .635, .725, .81];
 const TONES = [
-  { id: 'natural', n: 'Natural', d: '0', c: .05, h: 62, t: 'Neutral' }, { id: 'ash', n: 'Ash', d: '1', c: .014, h: 95, t: 'Cool' },
+  { id: 'natural', n: 'Natural', d: '0', c: .05, h: 62, t: 'Neutral' }, { id: 'ash', n: 'Ash', d: '1', c: .028, h: 72, t: 'Cool' },
   { id: 'pearl', n: 'Pearl violet', d: '2', c: .042, h: 345, t: 'Cool' }, { id: 'gold', n: 'Gold', d: '3', c: .08, h: 74, t: 'Warm' },
-  { id: 'copper', n: 'Copper', d: '4', c: .092, h: 52, t: 'Warm' }, { id: 'mahogany', n: 'Mahogany', d: '5', c: .085, h: 14, t: 'Cool' },
+  { id: 'copper', n: 'Copper', d: '4', c: .086, h: 54, t: 'Warm' }, { id: 'mahogany', n: 'Mahogany', d: '5', c: .085, h: 14, t: 'Cool' },
   { id: 'red', n: 'Red', d: '6', c: .12, h: 27, t: 'Warm' }, { id: 'matt', n: 'Matt', d: '7', c: .04, h: 108, t: 'Neutral' },
-  { id: 'mocha', n: 'Mocha', d: '8', c: .062, h: 46, t: 'Neutral' }];
+  { id: 'mocha', n: 'Mocha', d: '8', c: .055, h: 58, t: 'Neutral' }];
 const FASHION = [['Burgundy', '#5e1027', 4, 'Cool'], ['Cherry', '#9c0f26', 5, 'Cool'], ['Plum', '#4f1c4c', 4, 'Cool'], ['Violet', '#5b2f97', 7, 'Cool'], ['Lavender', '#b19ad3', 10, 'Cool'], ['Magenta', '#b01670', 7, 'Cool'], ['Pastel pink', '#eeb0bf', 10, 'Cool'], ['Rose gold', '#d79a8a', 9, 'Warm'], ['Peach', '#f2ab83', 9, 'Warm'], ['Orange', '#dd5a17', 8, 'Warm'], ['Midnight blue', '#17264f', 3, 'Cool'], ['Electric blue', '#1c55c4', 9, 'Cool'], ['Teal', '#0f6f78', 8, 'Cool'], ['Emerald', '#0c6b46', 8, 'Cool'], ['Mint', '#a3d9bf', 10, 'Cool'], ['Silver', '#b4b7bd', 10, 'Cool'], ['Smoky grey', '#6d6f75', 8, 'Cool'], ['Platinum', '#e6dcc8', 10, 'Cool'], ['Honey', '#b9803a', 7, 'Warm'], ['Caramel', '#9a6232', 6, 'Warm']];
 const SHADES = [];
 TONES.forEach(t => LV.forEach((L, i) => { const f = [.3, .42, .6, .78, .9, 1, 1, .95, .82, .66][i], l = L - (t.id === 'mocha' ? .012 : 0), r = t.h * Math.PI / 180;

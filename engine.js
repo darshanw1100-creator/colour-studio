@@ -42,7 +42,7 @@ function refine(mask, L, w, h) {
   const mI = boxBlur(L, w, h, r), mP = boxBlur(mask, w, h, r), II = boxBlur(mul(L, L), w, h, r), IP = boxBlur(mul(L, mask), w, h, r), a = new Float32Array(N), b = new Float32Array(N);
   for (let i = 0; i < N; i++) { a[i] = (IP[i] - mI[i] * mP[i]) / (II[i] - mI[i] * mI[i] + e); b[i] = mP[i] - a[i] * mI[i]; }
   const A = boxBlur(a, w, h, r), B = boxBlur(b, w, h, r), o = new Float32Array(N);
-  for (let i = 0; i < N; i++) o[i] = smooth(.12, .82, A[i] * L[i] + B[i]);
+  for (let i = 0; i < N; i++) o[i] = smooth(.25, .85, A[i] * L[i] + B[i]);
   return o;
 }
 
@@ -62,7 +62,7 @@ class Photo {
     const cut = (a, t) => { let c = 0; for (let i = 0; i < a.length; i++) { c += a[i]; if (c >= t * n) return i; } return a.length - 1; };
     y0 = cut(rows, .004); y1 = cut(rows, .992); x0 = cut(cols, .004); x1 = cut(cols, .996);
     this.mean = s / n; this.sd = Math.sqrt(Math.max(1e-6, s2 / n - this.mean ** 2)); this.box = { x0, x1, y0, y1, cx: sx / n };
-    this.findSkin(); this.flow(); this.ready = true;
+    this.lo = null; this.findSkin(); this.flow(); this.ready = true;
   }
 
   findSkin() { // largest skin-coloured patch framed by the hair
@@ -106,9 +106,9 @@ class Photo {
   place(style, x, y, amt) {
     const { box, face } = this, v = clamp((y - box.y0) / (box.y1 - box.y0)), cut = 1 - amt, st = (f, k, soft) => { const c = 1 - (1 - cut) * k; return smooth(c - soft, c + soft, this.up(f, x, y)); };
     switch (style) {
-      case 'highlights': return st(this.wide, .75, .2) * .92 * smooth(.01, .1, v);
-      case 'babylights': return st(this.fine, .9, .2) * .85;
-      case 'balayage': return Math.max(st(this.wide, 1.15 * smooth(.12, .85, v), .24), smooth(.72, 1.05, v) * .75) * smooth(.1, .42, v);
+      case 'highlights': return st(this.wide, .8, .34) * (.5 + .5 * st(this.fine, 1.3, .4)) * smooth(.01, .1, v);
+      case 'babylights': return st(this.fine, .85, .32) * .85;
+      case 'balayage': return Math.max(st(this.wide, 1.2 * smooth(.05, .8, v), .4) * (.55 + .45 * st(this.fine, 1.3, .4)), smooth(.6, 1, v) * .85) * smooth(.08, .5, v);
       case 'ombre': return smooth(.75 - amt * .5, 1.05 - amt * .4, v + (this.up(this.wide, x, y) - .5) * .14);
       case 'dip': return smooth(.95 - amt * .4, .99 - amt * .4, v + (this.up(this.fine, x, y) - .5) * .06);
       case 'face': { if (!face) return 0; const d = Math.hypot((x - face.x) / 1, (y - face.y) * .62) / face.r, side = smooth(.35, .7, Math.abs(x - face.x) / face.r); return (1 - smooth(1.15 + amt * .25, 1.35 + amt * .55, d)) * side * (.55 + .45 * st(this.wide, 1.4, .25)); }
@@ -117,15 +117,30 @@ class Photo {
     }
   }
 
+  prep() { // split the photo's light into broad shading and strand detail, so dark hair keeps depth when it goes lighter
+    const { w, h, N, L, mask } = this, r = Math.max(4, Math.round(w / 40)), a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = L[i] * mask[i];
+    const p = boxBlur(boxBlur(a, w, h, r), w, h, r), q = boxBlur(boxBlur(mask, w, h, r), w, h, r), lo = this.lo = new Float32Array(N), v = [];
+    let d = 0, n = 0, e = 0; for (let i = 0; i < N; i++) { lo[i] = q[i] > .02 ? p[i] / q[i] : this.mean; if (mask[i] > .6) { const t = L[i] - lo[i]; d += t * t; e += (lo[i] - this.mean) ** 2; n++; if (i % 5 === 0) v.push(L[i]); } }
+    v.sort((a, b) => a - b); this.hi = v[Math.floor(v.length * .96)] || 1; this.sdHi = Math.sqrt(d / n) + 1e-4; this.sdLo = Math.sqrt(e / n) + 1e-4;
+  }
+
   render(out, o) { // o: base, high (oklab or null), style, amount, strength, shine, smoothness
-    const { w, N, L, A, B, mask, src, mean, sd } = this; out.set(src); if (!this.ready) return;
-    const gain = c => { const want = .035 + .075 * c[0]; return clamp(want / sd, .55, 2.1); }, gb = o.base && gain(o.base), gh = o.high && gain(o.high), str = o.strength;
+    const { w, N, L, A, B, mask, src, mean, box } = this; out.set(src); if (!this.ready) return; if (!this.lo) this.prep();
+    const str = o.strength, amt = clamp(o.amount * 1.15, 0, .97), H = box.y1 - box.y0;
+    const tune = c => c && { c, gl: clamp((.055 + .095 * c[0]) / this.sdLo, .7, 1.9), gh: clamp((.03 + .05 * c[0]) / this.sdHi, .85, 3), st: .05 + .1 * c[0] };
+    const base = tune(o.base), high = tune(o.high);
     for (let i = 0; i < N; i++) {
-      const m = mask[i]; if (m < .01) continue; const x = i % w, y = (i / w) | 0; let l = L[i], a = A[i], b = B[i], t = l - mean;
-      if (o.smoothness || o.shine) { const s = this.up(this.sm, x, y); if (s > 0) { const k = o.smoothness * .8 * m; l += (s - l) * k; t = l - mean; if (o.shine) l += o.shine * m * (.55 * Math.max(0, s - mean) + .012); } t = l - mean; }
-      const paint = (c, g, k) => { const nl = clamp(c[0] + clamp(t, -.3, .34) * g, .03, .97), q = clamp(nl / c[0], .45, 1.12) * (nl > .88 ? .7 : 1); l += (nl - l) * k; a += (c[1] * q - a) * k; b += (c[2] * q - b) * k; };
-      if (o.base) paint(o.base, gb, m * str);
-      if (o.high) { const p = this.place(o.style, x, y, o.amount); if (p > .004) paint(o.high, gh, m * str * p); }
+      const m = mask[i]; if (m < .01) continue; const x = i % w, y = (i / w) | 0; let l = L[i], a = A[i], b = B[i], hi = l - this.lo[i];
+      const fi = this.up(this.fine, x, y) - .5, wi = this.up(this.wide, x, y) - .5, spec = smooth(this.hi, this.hi + .22, l), lo = clamp(this.lo[i] - mean, -.3, .22);
+      if (o.smoothness || o.shine) { const s = this.up(this.sm, x, y); if (s > 0) { const d = (s - l) * o.smoothness * .8 * m; l += d; hi += d; if (o.shine) { const g = o.shine * m * (.5 * Math.max(0, s - mean) + .02); l += g; hi += g; } } }
+      const paint = ({ c, gl, gh, st }, k, root) => {
+        // Real strands vary in depth and tone: roots stay deeper, some strands take more colour than others.
+        let nl = c[0] + lo * gl + clamp(hi, -.2, .25) * gh + (fi * .75 + wi * .5) * st - .015 - root * .14 * c[0] + spec * .07;
+        nl = clamp(nl, .05, .95); const deep = clamp((c[0] - nl) / .2, -1, 1), q = clamp(1 + deep * .1 - spec * .15, .6, 1.1) * clamp(nl / (c[0] * .92), 0, 1), rot = deep * -.1 + wi * .09, ca = Math.cos(rot), sa = Math.sin(rot);
+        l += (nl - l) * k; a += ((c[1] * ca - c[2] * sa) * q - a) * k; b += ((c[1] * sa + c[2] * ca) * q - b) * k; };
+      const root = 1 - smooth(0, .16, (y - box.y0) / H);
+      if (base) paint(base, m * str, root * .8);
+      if (high) { const p = this.place(o.style, x, y, amt); if (p > .004) paint(high, m * str * p * (.72 + .28 * smooth(-.35, .1, fi)), 0); }
       const c = okToRgb(l, a, b); out[i * 4] = enc(c[0]); out[i * 4 + 1] = enc(c[1]); out[i * 4 + 2] = enc(c[2]);
     }
   }
